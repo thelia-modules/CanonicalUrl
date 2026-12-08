@@ -235,7 +235,7 @@ class CanonicalUrlListener implements EventSubscriberInterface
         }
 
         if (false === filter_var($url, \FILTER_VALIDATE_URL)) {
-            return rtrim($this->getSiteBaseUrlForLocale($lang), "/")."/".$url;
+            return rtrim((string) $this->getSiteBaseUrlForLocale($lang), "/")."/".$url;
         }
 
         return $url;
