@@ -95,7 +95,7 @@ class CanonicalUrlListener implements EventSubscriberInterface
             }
 
         } else if (isset($parseUrlByCurrentLocale['query'])) {
-            $canonicalUrl .= '/?'. (array_key_exists("query", $parseUrlByCurrentLocale)) ? $parseUrlByCurrentLocale['query'] : "";
+            $canonicalUrl .= '/?'. ((array_key_exists("query", $parseUrlByCurrentLocale)) ? $parseUrlByCurrentLocale['query'] : "");
         }
 
         try {
