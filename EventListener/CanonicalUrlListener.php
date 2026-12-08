@@ -143,19 +143,47 @@ class CanonicalUrlListener implements EventSubscriberInterface
             // user session lifetime, and improper URLs could be generated. This is quite odd, okay, but may happen.
             $langUrl = LangQuery::create()->findPk($request->getSession()->getLang()->getId())->getUrl();
 
-            if (!empty($langUrl) && false !== $parse = parse_url($langUrl)) {
+            $langUrl = self::ensureScheme($langUrl, $request->getScheme());
+
+            if (null !== $langUrl && false !== $parse = parse_url($langUrl)) {
                 return $parse;
             }
         }
 
         // Configured site URL
         $urlSite = ConfigQuery::read('url_site');
-        if (!empty($urlSite) && false !== $parse = parse_url($urlSite)) {
+        $urlSite = self::ensureScheme($urlSite, $request->getScheme());
+
+        if (null !== $urlSite && false !== $parse = parse_url($urlSite)) {
             return $parse;
         }
 
         // return current URL
         return parse_url($request->getUri());
+    }
+
+    /**
+     * Make a configured site URL absolute: a missing or non-http(s) scheme is replaced by the given one
+     * (the current request scheme), so that "example.com", "//example.com" and "https://example.com/" all
+     * give an absolute URL. Returns null when no host can be found.
+     */
+    protected static function ensureScheme(?string $url, string $fallbackScheme): ?string
+    {
+        $url = trim((string) $url);
+
+        if ('' === $url) {
+            return null;
+        }
+
+        if (!preg_match('!^https?://!i', $url)) {
+            // Drop any other scheme ("ftp://") or empty/scheme-relative prefix ("//", "://") before prepending ours
+            $url = preg_replace('!^(?:[a-z][a-z0-9+.-]*)?:?//!i', '', $url);
+            $url = $fallbackScheme.'://'.$url;
+        }
+
+        $host = parse_url($url, \PHP_URL_HOST);
+
+        return empty($host) ? null : $url;
     }
 
     /**
@@ -207,13 +235,13 @@ class CanonicalUrlListener implements EventSubscriberInterface
         }
 
         if (false === filter_var($url, \FILTER_VALIDATE_URL)) {
-            return rtrim($this->getSiteBaseUrlForLocale($lang), "/")."/".$url;
+            return rtrim((string) $this->getSiteBaseUrlForLocale($lang), "/")."/".$url;
         }
 
         return $url;
     }
 
-    protected function getSiteBaseUrlForLocale(Lang $lang = null)
+    protected function getSiteBaseUrlForLocale(?Lang $lang = null)
     {
         if (null === $lang) {
             $lang = $this->requestStack->getCurrentRequest()->getSession()->getLang();
@@ -222,12 +250,12 @@ class CanonicalUrlListener implements EventSubscriberInterface
             // We always query the DB here, as the Lang configuration (then the related URL) may change during the
             // user session lifetime, and improper URLs could be generated. This is quite odd, okay, but may happen.
             $langUrl = LangQuery::create()->findPk($lang->getId())->getUrl();
-            return $langUrl;
+            return self::ensureScheme($langUrl, $this->requestStack->getCurrentRequest()->getScheme());
         }
 
         // Configured site URL
         $urlSite = ConfigQuery::read('url_site');
-        return $urlSite;
+        return self::ensureScheme($urlSite, $this->requestStack->getCurrentRequest()->getScheme());
     }
 
     /**
